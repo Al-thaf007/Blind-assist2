@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Blind Assist</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            margin: 0;
+            background: black;
+            color: white;
+            text-align: center;
+            font-family: Arial;
+        }
+
+        video {
+            width: 100%;
+            height: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>Blind Assist</h2>
+    <video id="camera" autoplay playsinline></video>
+
+    <script>
+        let cameraOn = false;
+        let stream;
+        let recognition;
+        let isListening = false;
+
+        // 🔊 Speak function
+        function speak(text) {
+            const msg = new SpeechSynthesisUtterance(text);
+            speechSynthesis.speak(msg);
+        }
+
+        // 📷 Start Camera
+        async function startCamera() {
+            if (cameraOn) return;
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                document.getElementById("camera").srcObject = stream;
+                cameraOn = true;
+                speak("Camera started");
+
+                detectObstacle();
+
+            } catch (err) {
+                speak("Camera permission denied");
+            }
+        }
+
+        // 🛑 Stop Camera
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                cameraOn = false;
+                speak("Camera stopped");
+            }
+        }
+
+        // 🎤 Voice Recognition
+        function startVoice() {
+            if (isListening) return;
+
+            recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+            recognition.continuous = true;
+
+            recognition.onresult = function (event) {
+                let command = event.results[event.results.length - 1][0].transcript.toLowerCase();
+                console.log(command);
+
+                if (command.includes("start camera")) startCamera();
+                if (command.includes("stop camera")) stopCamera();
+                if (command.includes("location")) getLocation();
+                if (command.includes("stop voice")) stopVoice();
+            };
+
+            recognition.start();
+            isListening = true;
+            speak("Voice started");
+        }
+
+        // 🛑 Stop Voice
+        function stopVoice() {
+            if (recognition) {
+                recognition.stop();
+                isListening = false;
+                speak("Voice stopped");
+            }
+        }
+
+        // 📍 Get Location
+        function getLocation() {
+            navigator.geolocation.getCurrentPosition(position => {
+                let lat = position.coords.latitude;
+                let lon = position.coords.longitude;
+                speak("Your location is latitude " + lat + " longitude " + lon);
+            }, () => {
+                speak("Location access denied");
+            });
+        }
+
+        // 🚧 Fake Obstacle Detection (basic simulation)
+        function detectObstacle() {
+            if (!cameraOn) return;
+
+            setInterval(() => {
+                let random = Math.random();
+
+                if (random > 0.7) {
+                    speak("Obstacle ahead");
+                }
+            }, 5000);
+        }
+
+        // 👆 Touch Controls
+        let touchTimer;
+        let lastTap = 0;
+
+        document.body.addEventListener("touchstart", function () {
+            touchTimer = setTimeout(() => {
+                getLocation();
+            }, 800); // long press
+        });
+
+        document.body.addEventListener("touchend", function () {
+            clearTimeout(touchTimer);
+
+            let currentTime = new Date().getTime();
+            let tapLength = currentTime - lastTap;
+
+            if (tapLength < 300 && tapLength > 0) {
+                startVoice(); // double tap
+            } else {
+                setTimeout(() => {
+                    startCamera(); // single tap
+                }, 300);
+            }
+
+            lastTap = currentTime;
+        });
+    </script>
+
+</body>
+
+</html>
