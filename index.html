@@ -39,21 +39,15 @@
 
         // 📷 Start Camera
         async function startCamera() {
-            if (cameraOn) return;
-
             try {
                 stream = await navigator.mediaDevices.getUserMedia({ video: true });
                 document.getElementById("camera").srcObject = stream;
                 cameraOn = true;
                 speak("Camera started");
-
-                detectObstacle();
-
             } catch (err) {
-                speak("Camera permission denied");
+                alert("Allow camera permission");
             }
         }
-
         // 🛑 Stop Camera
         function stopCamera() {
             if (stream) {
@@ -65,24 +59,24 @@
 
         // 🎤 Voice Recognition
         function startVoice() {
-            if (isListening) return;
+            try {
+                recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+                recognition.continuous = true;
 
-            recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
-            recognition.continuous = true;
+                recognition.onresult = function (event) {
+                    let command = event.results[event.results.length - 1][0].transcript.toLowerCase();
 
-            recognition.onresult = function (event) {
-                let command = event.results[event.results.length - 1][0].transcript.toLowerCase();
-                console.log(command);
+                    if (command.includes("start camera")) startCamera();
+                    if (command.includes("stop camera")) stopCamera();
+                    if (command.includes("location")) getLocation();
+                    if (command.includes("stop voice")) stopVoice();
+                };
 
-                if (command.includes("start camera")) startCamera();
-                if (command.includes("stop camera")) stopCamera();
-                if (command.includes("location")) getLocation();
-                if (command.includes("stop voice")) stopVoice();
-            };
-
-            recognition.start();
-            isListening = true;
-            speak("Voice started");
+                recognition.start();
+                speak("Voice started");
+            } catch (e) {
+                alert("Mic not supported");
+            }
         }
 
         // 🛑 Stop Voice
@@ -119,30 +113,40 @@
         }
 
         // 👆 Touch Controls
-        let touchTimer;
-        let lastTap = 0;
+        // 👆 Touch Controls (FIXED)
+        let tapCount = 0;
+        let tapTimer;
+        let longPressTimer;
+        let isLongPress = false;
 
+        // ✋ Long press → location
         document.body.addEventListener("touchstart", function () {
-            touchTimer = setTimeout(() => {
+            isLongPress = false;
+
+            longPressTimer = setTimeout(() => {
+                isLongPress = true;
                 getLocation();
-            }, 800); // long press
+            }, 800);
         });
 
+        // 👆 Tap handling
         document.body.addEventListener("touchend", function () {
-            clearTimeout(touchTimer);
+            clearTimeout(longPressTimer);
 
-            let currentTime = new Date().getTime();
-            let tapLength = currentTime - lastTap;
+            if (isLongPress) return; // prevent tap after long press
 
-            if (tapLength < 300 && tapLength > 0) {
-                startVoice(); // double tap
-            } else {
-                setTimeout(() => {
+            tapCount++;
+
+            if (tapCount === 1) {
+                tapTimer = setTimeout(() => {
                     startCamera(); // single tap
+                    tapCount = 0;
                 }, 300);
+            } else if (tapCount === 2) {
+                clearTimeout(tapTimer);
+                startVoice(); // double tap
+                tapCount = 0;
             }
-
-            lastTap = currentTime;
         });
     </script>
 
